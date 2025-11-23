@@ -14,48 +14,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(200).json({ status: "ok" });
   });
 
-  // Landing page - check auth and serve admin or install page
+  // Root route - serve embedded admin dashboard
   app.get("/", async (req, res, next) => {
     const shop = req.query.shop as string;
     
-    // If no shop parameter, show installation page
-    if (!shop) {
-      return res.send(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>Weather Widget App</title>
-            <style>
-              body { font-family: system-ui; max-width: 600px; margin: 100px auto; padding: 20px; }
-              .install-form { margin-top: 30px; }
-              input { padding: 10px; font-size: 16px; width: 300px; }
-              button { padding: 10px 20px; font-size: 16px; margin-left: 10px; background: #5C6AC4; color: white; border: none; cursor: pointer; }
-            </style>
-          </head>
-          <body>
-            <h1>⛅ Weather Widget for Shopify</h1>
-            <p>Add beautiful weather widgets to your store.</p>
-            <div class="install-form">
-              <h3>Install on your store:</h3>
-              <form action="/auth" method="GET">
-                <input type="text" name="shop" placeholder="your-store.myshopify.com" required />
-                <button type="submit">Install App</button>
-              </form>
-            </div>
-          </body>
-        </html>
-      `);
+    // If shop parameter provided, check authentication and redirect if needed
+    if (shop) {
+      const session = await sessionStorage.loadSession(`offline_${shop}`);
+      
+      if (!session) {
+        // Not authenticated, redirect to OAuth flow automatically
+        return res.redirect(`/auth?shop=${shop}`);
+      }
     }
 
-    // Check if shop is already authenticated
-    const session = await sessionStorage.loadSession(`offline_${shop}`);
-    
-    if (!session) {
-      // Not authenticated, start OAuth flow
-      return res.redirect(`/auth?shop=${shop}`);
-    }
-
-    // Shop is authenticated, serve the admin dashboard (handled by static file middleware)
+    // Serve the React admin dashboard
+    // The dashboard will handle Shopify App Bridge authentication
     next();
   });
 

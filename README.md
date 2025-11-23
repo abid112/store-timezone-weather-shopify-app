@@ -61,9 +61,10 @@ The app will be available at `https://your-replit-url.replit.dev`
 
 ### 4. Install on a Dev Store
 
-1. Visit: `https://your-replit-url.replit.dev/?shop=YOUR-STORE.myshopify.com`
-2. Complete OAuth installation
-3. Access the admin dashboard to create widgets
+1. In Shopify Partners, go to your app and click "Test on development store"
+2. Select your dev store and click "Install app"
+3. Shopify will automatically handle authentication and redirect to the embedded admin dashboard
+4. Start creating widgets!
 
 ## 🎨 Using the Theme Extension
 
@@ -91,7 +92,7 @@ Update the script URL in the Liquid file to match your Replit domain.
 ## 🔌 API Endpoints
 
 ### Authentication
-- `GET /` - Landing page with install link
+- `GET /` - Embedded admin dashboard (React app)
 - `GET /auth` - Start OAuth flow
 - `GET /auth/callback` - OAuth callback handler
 
