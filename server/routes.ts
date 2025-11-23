@@ -17,11 +17,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Root route - serve embedded admin dashboard
   app.get("/", async (req, res, next) => {
     const shop = req.query.shop as string;
-    
+
     // If shop parameter provided, check authentication and redirect if needed
     if (shop) {
       const session = await sessionStorage.loadSession(`offline_${shop}`);
-      
+
       if (!session) {
         // Not authenticated, redirect to OAuth flow automatically
         return res.redirect(`/auth?shop=${shop}`);
@@ -36,7 +36,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Start OAuth flow
   app.get("/auth", async (req, res) => {
     const shop = req.query.shop as string;
-    
+
     if (!shop) {
       return res.status(400).send("Missing shop parameter");
     }
@@ -58,27 +58,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // OAuth callback
   app.get("/auth/callback", async (req, res) => {
     try {
+      console.log("OAuth callback received:", req.query);
       const callback = await shopify.auth.callback({
         rawRequest: req,
         rawResponse: res,
       });
 
       const { session } = callback;
-      
+
       await sessionStorage.storeSession(session);
 
       const host = req.query.host as string;
       const shop = session.shop;
-      
+
       // Host parameter is required for embedded apps
       if (!host) {
-        return res.status(400).send("Error: Missing host parameter. This is required for embedded apps.");
+        return res
+          .status(400)
+          .send(
+            "Error: Missing host parameter. This is required for embedded apps.",
+          );
       }
-      
+
       // Build the redirect URI to the Shopify admin with host parameter
       const redirectUri = `https://${shop}/admin/apps/${process.env.SHOPIFY_API_KEY}?host=${host}`;
       const exitIframeUrl = `/exitiframe?shop=${shop}&host=${host}&redirectUri=${encodeURIComponent(redirectUri)}`;
-      
+
       res.redirect(exitIframeUrl);
     } catch (error: any) {
       console.error("OAuth callback error:", error);
@@ -92,24 +97,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const host = req.query.host as string;
     const redirectUri = req.query.redirectUri as string;
     const apiKey = process.env.SHOPIFY_API_KEY;
-    
+
     // Validate all required parameters
     if (!shop) {
       return res.status(400).send("Missing required parameter: shop");
     }
-    
+
     if (!host) {
       return res.status(400).send("Missing required parameter: host");
     }
-    
+
     if (!apiKey) {
-      return res.status(500).send("Server configuration error: API key not configured");
+      return res
+        .status(500)
+        .send("Server configuration error: API key not configured");
     }
-    
+
     if (!redirectUri) {
       return res.status(400).send("Missing required parameter: redirectUri");
     }
-    
+
     res.send(`
       <!DOCTYPE html>
       <html>
@@ -148,25 +155,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const verifySessionToken = async (req: any, res: any, next: any) => {
     try {
       const authHeader = req.headers.authorization;
-      
+
       if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({ error: "Missing or invalid authorization header" });
+        return res
+          .status(401)
+          .json({ error: "Missing or invalid authorization header" });
       }
 
       const sessionToken = authHeader.replace("Bearer ", "");
-      
+
       // Decode and verify the session token
       const payload = await shopify.session.decodeSessionToken(sessionToken);
-      
+
       // Extract shop domain from the decoded token (dest is like "https://shop.myshopify.com/admin")
       const destUrl = new URL(payload.dest);
       const shop = destUrl.host;
-      
+
       // Load the offline session for this shop
       const session = await sessionStorage.loadSession(`offline_${shop}`);
-      
+
       if (!session) {
-        return res.status(401).json({ error: "Shop not authenticated. Please reinstall the app." });
+        return res
+          .status(401)
+          .json({ error: "Shop not authenticated. Please reinstall the app." });
       }
 
       req.shop = shop;
@@ -194,7 +205,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       const widget = await storage.getWidgetByShopAndId(req.shop, id);
-      
+
       if (!widget) {
         return res.status(404).json({ error: "Widget not found" });
       }
@@ -230,7 +241,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       const existing = await storage.getWidgetByShopAndId(req.shop, id);
-      
+
       if (!existing) {
         return res.status(404).json({ error: "Widget not found" });
       }
@@ -254,7 +265,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       const existing = await storage.getWidgetByShopAndId(req.shop, id);
-      
+
       if (!existing) {
         return res.status(404).json({ error: "Widget not found" });
       }
@@ -271,7 +282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.widgetId);
       const widget = await storage.getWidget(id);
-      
+
       if (!widget) {
         return res.status(404).json({ error: "Widget not found" });
       }
