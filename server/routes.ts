@@ -14,10 +14,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.status(200).json({ status: "ok" });
   });
 
-  // Landing page - simple install link
-  app.get("/", (req, res) => {
+  // Landing page - check auth and serve admin or install page
+  app.get("/", async (req, res, next) => {
     const shop = req.query.shop as string;
     
+    // If no shop parameter, show installation page
     if (!shop) {
       return res.send(`
         <!DOCTYPE html>
@@ -46,7 +47,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       `);
     }
 
-    return res.redirect(`/auth?shop=${shop}`);
+    // Check if shop is already authenticated
+    const session = await sessionStorage.loadSession(`offline_${shop}`);
+    
+    if (!session) {
+      // Not authenticated, start OAuth flow
+      return res.redirect(`/auth?shop=${shop}`);
+    }
+
+    // Shop is authenticated, serve the admin dashboard (handled by static file middleware)
+    next();
   });
 
   // Start OAuth flow
@@ -84,7 +94,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await sessionStorage.storeSession(session);
 
       const host = req.query.host as string;
-      const redirectUrl = `/?shop=${session.shop}&host=${host}`;
+      
+      // Redirect to embedded admin dashboard
+      const redirectUrl = `/?shop=${session.shop}${host ? `&host=${host}` : ''}`;
       
       res.redirect(redirectUrl);
     } catch (error: any) {
