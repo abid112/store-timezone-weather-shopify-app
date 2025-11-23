@@ -2,7 +2,16 @@ import "@shopify/shopify-api/adapters/node";
 import { shopifyApi, ApiVersion, Session } from "@shopify/shopify-api";
 import { storage } from "./storage";
 
-const HOST = process.env.HOST || "http://localhost:5000";
+const HOST = process.env.HOST || "https://store-timezone-weather.replit.app";
+
+// Log configuration for debugging
+console.log("Shopify API Configuration:");
+console.log("- HOST:", HOST);
+console.log("- hostName:", HOST.replace(/https?:\/\//, ""));
+console.log("- hostScheme:", HOST.startsWith("https") ? "https" : "http");
+console.log("- API Key:", process.env.SHOPIFY_API_KEY ? "Set" : "Missing");
+console.log("- API Secret:", process.env.SHOPIFY_API_SECRET ? "Set" : "Missing");
+console.log("- Scopes:", process.env.SCOPES || "");
 
 export const shopify = shopifyApi({
   apiKey: process.env.SHOPIFY_API_KEY || "",
