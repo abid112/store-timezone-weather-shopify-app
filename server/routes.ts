@@ -80,8 +80,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
       }
 
-      // Build the redirect URI to the Shopify admin with host parameter
-      const redirectUri = `https://${shop}/admin/apps/${process.env.SHOPIFY_API_KEY}?host=${host}`;
+      // Build the redirect URI to our app (not Shopify admin URL)
+      const appUrl = process.env.HOST || "https://store-timezone-weather.replit.app";
+      const redirectUri = `${appUrl}/?shop=${shop}&host=${host}`;
       const exitIframeUrl = `/exitiframe?shop=${shop}&host=${host}&redirectUri=${encodeURIComponent(redirectUri)}`;
 
       res.redirect(exitIframeUrl);
