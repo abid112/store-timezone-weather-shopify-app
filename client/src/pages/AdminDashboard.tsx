@@ -7,56 +7,68 @@ import {
   ResourceItem,
   Text,
   Badge,
-  Button,
   EmptyState,
   InlineStack,
   BlockStack
 } from "@shopify/polaris";
 import { useLocation } from "wouter";
-import { PlusIcon, EditIcon, DeleteIcon, ViewIcon } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Widget } from "@shared/schema";
 
-// Mock data type
-export interface Widget {
-  id: string;
-  name: string;
-  shop: string;
-  location_name: string;
-  temperature_unit: "C" | "F";
-  style_preset: "compact" | "card" | "minimal";
-  status: "active" | "draft";
-  updated_at: string;
+async function fetchWidgets(): Promise<Widget[]> {
+  const shopParam = new URLSearchParams(window.location.search).get("shop");
+  const response = await fetch(`/api/widgets?shop=${shopParam}`, {
+    headers: {
+      "X-Shopify-Shop": shopParam || "",
+    },
+  });
+  
+  if (!response.ok) {
+    throw new Error("Failed to fetch widgets");
+  }
+  
+  return response.json();
 }
 
-// Mock initial data
-const MOCK_WIDGETS: Widget[] = [
-  {
-    id: "1",
-    name: "Homepage Header Weather",
-    shop: "my-dev-store.myshopify.com",
-    location_name: "New York",
-    temperature_unit: "F",
-    style_preset: "compact",
-    status: "active",
-    updated_at: "Nov 23, 2025",
-  },
-  {
-    id: "2",
-    name: "Footer Weather",
-    shop: "my-dev-store.myshopify.com",
-    location_name: "London",
-    temperature_unit: "C",
-    style_preset: "minimal",
-    status: "active",
-    updated_at: "Nov 22, 2025",
-  },
-];
+async function deleteWidget(id: number): Promise<void> {
+  const shopParam = new URLSearchParams(window.location.search).get("shop");
+  const response = await fetch(`/api/widgets/${id}?shop=${shopParam}`, {
+    method: "DELETE",
+    headers: {
+      "X-Shopify-Shop": shopParam || "",
+    },
+  });
+  
+  if (!response.ok) {
+    throw new Error("Failed to delete widget");
+  }
+}
 
 export default function AdminDashboard() {
-  const [widgets, setWidgets] = useState<Widget[]>(MOCK_WIDGETS);
   const [_, setLocation] = useLocation();
+  const queryClient = useQueryClient();
 
-  const handleDelete = (id: string) => {
-    setWidgets(widgets.filter((w) => w.id !== id));
+  const { data: widgets = [], isLoading } = useQuery({
+    queryKey: ["widgets"],
+    queryFn: fetchWidgets,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteWidget,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["widgets"] });
+    },
+  });
+
+  const handleDelete = (id: number) => {
+    if (confirm("Are you sure you want to delete this widget?")) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   };
 
   return (
@@ -71,7 +83,11 @@ export default function AdminDashboard() {
       <Layout>
         <Layout.Section>
           <Card padding="0">
-            {widgets.length === 0 ? (
+            {isLoading ? (
+              <div style={{ padding: "40px", textAlign: "center" }}>
+                <Text as="p" variant="bodyMd" tone="subdued">Loading widgets...</Text>
+              </div>
+            ) : widgets.length === 0 ? (
               <EmptyState
                 heading="Create your first weather widget"
                 action={{
@@ -87,24 +103,25 @@ export default function AdminDashboard() {
                 resourceName={{ singular: "widget", plural: "widgets" }}
                 items={widgets}
                 renderItem={(item) => {
-                  const { id, name, location_name, style_preset, updated_at } = item;
+                  const { id, name, locationName, stylePreset, updatedAt } = item;
                   
                   return (
                     <ResourceItem
-                      id={id}
+                      id={id.toString()}
                       url="#"
                       onClick={() => setLocation(`/edit/${id}`)}
                       accessibilityLabel={`View details for ${name}`}
                       shortcutActions={[
                         {
                           content: "Preview",
-                          onAction: () => {}, // Ideally opens a modal
+                          onAction: () => {
+                            window.open(`/widget/render/${id}`, "_blank");
+                          },
                           accessibilityLabel: "Preview",
                         },
                         {
                           content: "Delete",
                           onAction: () => handleDelete(id),
-                          // destructive: true, // Removed to fix type error
                         }
                       ]}
                     >
@@ -115,12 +132,14 @@ export default function AdminDashboard() {
                               {name}
                             </Text>
                             <Text variant="bodySm" as="span" tone="subdued">
-                              {location_name} • {style_preset}
+                              {locationName} • {stylePreset}
                             </Text>
                           </BlockStack>
                           <InlineStack gap="200">
                              <Badge tone="success">Active</Badge>
-                             <Text variant="bodySm" as="span" tone="subdued">Updated {updated_at}</Text>
+                             <Text variant="bodySm" as="span" tone="subdued">
+                               Updated {formatDate(updatedAt.toString())}
+                             </Text>
                           </InlineStack>
                         </InlineStack>
                       </BlockStack>

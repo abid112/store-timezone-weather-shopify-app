@@ -41,3 +41,11 @@ waitForPort = 5000
 
 [agent]
 mockupState = "FULLSTACK"
+
+[userenv]
+
+[userenv.development]
+SHOPIFY_API_KEY = "placeholder_key"
+SHOPIFY_API_SECRET = "placeholder_secret"
+SCOPES = "write_themes,read_products"
+HOST = "http://localhost:5000"

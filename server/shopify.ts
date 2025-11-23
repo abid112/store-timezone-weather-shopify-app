@@ -1,5 +1,5 @@
 import "@shopify/shopify-api/adapters/node";
-import { shopifyApi, LATEST_API_VERSION, Session } from "@shopify/shopify-api";
+import { shopifyApi, ApiVersion, Session } from "@shopify/shopify-api";
 import { storage } from "./storage";
 
 const HOST = process.env.HOST || "http://localhost:5000";
@@ -10,7 +10,7 @@ export const shopify = shopifyApi({
   scopes: (process.env.SCOPES || "").split(","),
   hostName: HOST.replace(/https?:\/\//, ""),
   hostScheme: HOST.startsWith("https") ? "https" : "http",
-  apiVersion: LATEST_API_VERSION,
+  apiVersion: ApiVersion.October24,
   isEmbeddedApp: true,
   isCustomStoreApp: false,
 });
