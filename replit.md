@@ -8,6 +8,11 @@ A full-stack Shopify application that enables merchants to add customizable weat
 
 Preferred communication style: Simple, everyday language.
 
+**Project Management:**
+- Maintain a To Do list for every prompt/task
+- Check PRD.md file before building any feature
+- Show completed tasks after every prompt
+
 ## System Architecture
 
 ### Frontend Architecture
