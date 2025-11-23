@@ -28,6 +28,45 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false }));
 
+// Set Content-Security-Policy headers for embedded app
+app.use((req, res, next) => {
+  let shop = req.query.shop as string;
+  
+  // If shop is not in query, try to extract from host parameter (base64 encoded)
+  if (!shop && req.query.host) {
+    try {
+      const hostParam = req.query.host as string;
+      const decoded = Buffer.from(hostParam, 'base64').toString('utf-8');
+      // Decoded format is typically "shop-domain.myshopify.com/admin"
+      shop = decoded.split('/')[0];
+    } catch (error) {
+      // If decoding fails, continue without shop
+    }
+  }
+  
+  // Validate shop domain to prevent CSP injection
+  if (shop && !/^[a-zA-Z0-9][a-zA-Z0-9\-]*\.myshopify\.com$/.test(shop)) {
+    // Invalid shop format, don't include it in CSP
+    shop = '';
+  }
+  
+  if (shop) {
+    // Allow framing by this specific shop and admin.shopify.com
+    res.setHeader(
+      'Content-Security-Policy',
+      `frame-ancestors https://${shop} https://admin.shopify.com;`
+    );
+  } else {
+    // Allow framing by admin.shopify.com when shop cannot be determined
+    res.setHeader(
+      'Content-Security-Policy',
+      `frame-ancestors https://admin.shopify.com;`
+    );
+  }
+  
+  next();
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
