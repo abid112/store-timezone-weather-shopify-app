@@ -1,0 +1,108 @@
+You are an assistant that will scaffold a Shopify app project for me on Replit. The app is a **Weather & Time Widget** that merchants add to their storefront via a **Theme App Extension (App Block)**. The admin UI must use **Shopify Polaris Web Components** for consistent design. The project should be ready for local development on Replit and follow best practices for Shopify OAuth and theme app extensions. Produce code, config files, and instructions runnable inside Replit.
+
+Please create the following project structure and files, wire up dev scripts, and include setup & testing instructions at the root README.
+
+Project requirements & behavior
+- Stack: Node.js (16+), Express server, React for dashboard (Embedded Admin) OR plain HTML using Polaris Web Components. Use `@shopify/shopify-api` for OAuth and admin API interactions. Use `sqlite3` for temporary dev DB.
+- Host everything on Replit. Provide `start` and `dev` npm scripts. Include instructions to set ENV vars in Replit secrets.
+- Implement OAuth login flow using `@shopify/shopify-api` with offline access tokens. Provide endpoints:
+  - `GET /` -> simple landing page with "Install on dev store" link if not installed.
+  - `GET /auth` -> starts OAuth (redirect to Shopify)
+  - `GET /auth/callback` -> handles OAuth callback and stores the access token & shop in SQLite
+  - `GET /app/widgets` -> returns JSON list of widgets for the authenticated shop
+  - `POST /app/widgets` -> create widget (store config)
+  - `PUT /app/widgets/:id` -> update widget
+  - `DELETE /app/widgets/:id` -> remove widget
+  - `GET /widget/render/:widgetId` -> returns JSON for the widget (for client-side rendering on storefront)
+  - `GET /health` -> returns 200 OK for uptime checks
+
+Widget config fields (store these in SQLite)
+- id
+- shop (shop domain)
+- name
+- timezone (IANA e.g., "Asia/Dhaka")
+- location_name (city or user label)
+- latitude (nullable)
+- longitude (nullable)
+- temperature_unit ("C" or "F")
+- show_forecast (boolean)
+- style_preset ("compact","card","minimal")
+- refresh_interval_seconds (int)
+- created_at, updated_at
+
+Theme App Extension / App Block
+- Create a minimal theme extension folder that contains a block schema JSON (block settings include: widgetId, visibility, show_on_mobile).
+- The block should output a small wrapper div and a script tag that loads a JS snippet from the app backend, e.g.:
+  `<div data-shopify-widget-id="{{ block.settings.widget_id }}" class="shopify-weather-widget" data-widget-src="https://<APP_HOST>/widget/snippet.js"></div>`
+- Provide the `snippet.js` route on the app backend that:
+  1. Reads the `data-shopify-widget-id` attribute,
+  2. Fetches the widget JSON from `/widget/render/:id`,
+  3. Renders a small client-side widget that displays current time (client-side clock using timezone) and weather (from server-provided weather JSON),
+  4. Keeps the clock updating every second and refreshes weather at the configured refresh interval.
+- Do not require theme code edits from merchants.
+
+Weather API integration
+- Add a simple weather provider wrapper (service file) with a single method `getWeather(lat, lon)` that uses a mock provider during development (return realistic sample JSON). Document how to plug in OpenWeatherMap or WeatherAPI (provide example config env `WEATHER_API_KEY` and code comments).
+- Cache weather responses in-memory (Map) with TTL (default 10 minutes) to avoid repeated calls during dev.
+
+Admin UI (embedded in Shopify admin)
+- Build a minimal React admin page (or vanilla page) that uses **Polaris Web Components** (import via CDN) to:
+  - Show a list of widgets
+  - Buttons: Create New Widget, Edit, Delete, Preview
+  - Create/Edit modal form uses Polaris inputs: `<pwc-text-field>`, `<pwc-select>`, `<pwc-button>`, `<pwc-toggle>`
+  - A preview area that fetches `/widget/render/:id` and shows the same client-side widget rendering as on storefront.
+- The UI should call the `/app/widgets` endpoints (authenticated by stored offline token in the server).
+
+Polaris Web Components usage
+- Use the official Polaris web components via CDN in the admin page HTML:
+  - Show at least one example `pwc-card`, `pwc-text-field`, `pwc-select`, `pwc-button`.
+  - Ensure the markup follows basic accessibility patterns (labels connected to inputs).
+
+Replit-specific & dev conveniences
+- Provide a `.replit` file and `replit.nix` if helpful (or just provide `start` scripts in package.json).
+- Add a `dev` script that runs `nodemon` for server and a script to serve theme extension files.
+- Provide instructions in README for setting environment variables: `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SCOPES` (comma-separated), `HOST` (public Replit URL), `WEATHER_API_KEY` (optional), `SESSION_SECRET`.
+- Include a simple script to create the initial SQLite DB and users table.
+
+Security & best practices
+- Store tokens in SQLite with the shop domain as key.
+- Never print API secrets in logs.
+- Use `helmet` for basic security headers.
+- Validate incoming webhook or proxy requests (left as TODO note).
+
+README & Run instructions
+- Provide an easy-to-follow README with:
+  - How to add the env vars in Replit secrets,
+  - How to run `npm install` and `npm run dev`,
+  - How to create a Shopify dev store (note: assume I already have a Partners account) and add app URLs/redirects,
+  - How to install the app to a dev store (link pattern: `https://{shop}/admin/oauth/authorize?...`),
+  - How to test the theme extension by adding the App Block to Dawn theme in the Theme Editor,
+  - Where to find and edit the theme extension block schema in the repo.
+
+Testing & Acceptance criteria
+- Provide automated health check at `/health`.
+- On successful OAuth and installation, the app should persist the shop and token and allow creating widgets.
+- From theme editor, merchant can add the App Block and the widget should render client-side using the snippet that fetches `/widget/render/:id`.
+- The client-side clock respects the widget timezone and updates every second.
+- Weather data in dev is mocked but structured so replacing it with a real provider is straightforward.
+
+Deliverables
+- package.json with dependencies (`express`, `@shopify/shopify-api`, `sqlite3`, `axios`, `nodemon`, `helmet`).
+- server code under `server/` with routes described.
+- admin UI under `admin/` (React or HTML) with Polaris web components usage.
+- theme extension under `extension/` with a block schema.
+- a root README with setup & test instructions, and a brief TODO checklist for shipment (caching, rate-limit handling, production DB, app-review prep).
+- sample `.env.example` listing required env vars.
+
+Additional notes for the Replit assistant
+- Keep code modular and well-commented.
+- Use small, realistic sample data for the mock weather response (temperature, description, icon code).
+- Make sure the `/widget/snippet.js` served to storefront is small and does not expose secrets — it should only fetch public widget JSON endpoints and render on the client.
+- Emphasize Polaris styling in admin UI and include one screenshot placeholder in README showing how the admin should look.
+
+If you can create the full scaffold and run it on Replit, show me:
+1) the list of files created,
+2) the Replit run command and example URL I can use to visit the app admin,
+3) minimal manual steps to install into a Shopify development store and to add the app block in the Theme Editor.
+
+Thank you — generate the project now.
