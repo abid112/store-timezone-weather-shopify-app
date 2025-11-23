@@ -79,27 +79,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Middleware to verify shop session
-  const verifyShop = async (req: any, res: any, next: any) => {
-    const shop = req.headers["x-shopify-shop"] || req.query.shop;
-    
-    if (!shop) {
-      return res.status(401).json({ error: "Missing shop" });
-    }
+  // Middleware to verify session token (for embedded app API requests)
+  const verifySessionToken = async (req: any, res: any, next: any) => {
+    try {
+      const authHeader = req.headers.authorization;
+      
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Missing or invalid authorization header" });
+      }
 
-    const session = await sessionStorage.loadSession(`offline_${shop}`);
-    
-    if (!session) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
+      const sessionToken = authHeader.replace("Bearer ", "");
+      
+      // Decode and verify the session token
+      const payload = await shopify.session.decodeSessionToken(sessionToken);
+      
+      // Extract shop domain from the decoded token
+      const shop = payload.dest.replace("https://", "");
+      
+      // Load the offline session for this shop
+      const session = await sessionStorage.loadSession(`offline_${shop}`);
+      
+      if (!session) {
+        return res.status(401).json({ error: "Shop not authenticated. Please reinstall the app." });
+      }
 
-    req.shop = shop;
-    req.session = session;
-    next();
+      req.shop = shop;
+      req.session = session;
+      req.sessionToken = payload;
+      next();
+    } catch (error: any) {
+      console.error("Session token verification error:", error);
+      return res.status(401).json({ error: "Invalid session token" });
+    }
   };
 
   // Get all widgets for a shop
-  app.get("/api/widgets", verifyShop, async (req: any, res) => {
+  app.get("/api/widgets", verifySessionToken, async (req: any, res) => {
     try {
       const widgets = await storage.getWidgets(req.shop);
       res.json(widgets);
@@ -109,7 +124,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get a specific widget
-  app.get("/api/widgets/:id", verifyShop, async (req: any, res) => {
+  app.get("/api/widgets/:id", verifySessionToken, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const widget = await storage.getWidgetByShopAndId(req.shop, id);
@@ -125,7 +140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create a new widget
-  app.post("/api/widgets", verifyShop, async (req: any, res) => {
+  app.post("/api/widgets", verifySessionToken, async (req: any, res) => {
     try {
       const validationResult = insertWidgetSchema.safeParse({
         ...req.body,
@@ -145,7 +160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update a widget
-  app.put("/api/widgets/:id", verifyShop, async (req: any, res) => {
+  app.put("/api/widgets/:id", verifySessionToken, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const existing = await storage.getWidgetByShopAndId(req.shop, id);
@@ -169,7 +184,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete a widget
-  app.delete("/api/widgets/:id", verifyShop, async (req: any, res) => {
+  app.delete("/api/widgets/:id", verifySessionToken, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const existing = await storage.getWidgetByShopAndId(req.shop, id);

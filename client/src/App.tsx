@@ -8,6 +8,9 @@ import AdminDashboard from "./pages/AdminDashboard";
 import WidgetEditor from "./pages/WidgetEditor";
 import NotFound from "./pages/not-found";
 import enTranslations from "@shopify/polaris/locales/en.json";
+import { useEffect } from "react";
+import createApp from "@shopify/app-bridge";
+import { initializeApp } from "./lib/api";
 
 function Router() {
   return (
@@ -21,6 +24,22 @@ function Router() {
 }
 
 function App() {
+  useEffect(() => {
+    // Initialize Shopify App Bridge
+    const urlParams = new URLSearchParams(window.location.search);
+    const host = urlParams.get("host");
+    const apiKey = import.meta.env.VITE_SHOPIFY_API_KEY;
+    
+    if (host && apiKey) {
+      const app = createApp({
+        apiKey,
+        host,
+      });
+      
+      initializeApp(app);
+    }
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppProvider i18n={enTranslations}>

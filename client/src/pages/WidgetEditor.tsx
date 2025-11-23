@@ -15,25 +15,13 @@ import {
 import { useLocation, useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Widget } from "@shared/schema";
+import { apiGet, apiPost, apiPut } from "../lib/api";
 
 async function fetchWidget(id: string): Promise<Widget> {
-  const shopParam = new URLSearchParams(window.location.search).get("shop");
-  const response = await fetch(`/api/widgets/${id}?shop=${shopParam}`, {
-    headers: {
-      "X-Shopify-Shop": shopParam || "",
-    },
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch widget");
-  }
-  
-  return response.json();
+  return apiGet<Widget>(`/api/widgets/${id}`);
 }
 
 async function saveWidget(data: { id?: number; name: string; locationName: string; temperatureUnit: string; stylePreset: string; timezone: string }) {
-  const shopParam = new URLSearchParams(window.location.search).get("shop");
-  
   const payload = {
     name: data.name,
     locationName: data.locationName,
@@ -42,24 +30,11 @@ async function saveWidget(data: { id?: number; name: string; locationName: strin
     timezone: data.timezone,
   };
 
-  const url = data.id ? `/api/widgets/${data.id}?shop=${shopParam}` : `/api/widgets?shop=${shopParam}`;
-  const method = data.id ? "PUT" : "POST";
-
-  const response = await fetch(url, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Shopify-Shop": shopParam || "",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to save widget");
+  if (data.id) {
+    return apiPut(`/api/widgets/${data.id}`, payload);
+  } else {
+    return apiPost("/api/widgets", payload);
   }
-
-  return response.json();
 }
 
 export default function WidgetEditor() {

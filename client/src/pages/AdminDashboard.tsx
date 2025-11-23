@@ -14,34 +14,14 @@ import {
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Widget } from "@shared/schema";
+import { apiGet, apiDelete } from "../lib/api";
 
 async function fetchWidgets(): Promise<Widget[]> {
-  const shopParam = new URLSearchParams(window.location.search).get("shop");
-  const response = await fetch(`/api/widgets?shop=${shopParam}`, {
-    headers: {
-      "X-Shopify-Shop": shopParam || "",
-    },
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch widgets");
-  }
-  
-  return response.json();
+  return apiGet<Widget[]>("/api/widgets");
 }
 
 async function deleteWidget(id: number): Promise<void> {
-  const shopParam = new URLSearchParams(window.location.search).get("shop");
-  const response = await fetch(`/api/widgets/${id}?shop=${shopParam}`, {
-    method: "DELETE",
-    headers: {
-      "X-Shopify-Shop": shopParam || "",
-    },
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to delete widget");
-  }
+  return apiDelete(`/api/widgets/${id}`);
 }
 
 export default function AdminDashboard() {
