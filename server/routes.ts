@@ -93,8 +93,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Decode and verify the session token
       const payload = await shopify.session.decodeSessionToken(sessionToken);
       
-      // Extract shop domain from the decoded token
-      const shop = payload.dest.replace("https://", "");
+      // Extract shop domain from the decoded token (dest is like "https://shop.myshopify.com/admin")
+      const destUrl = new URL(payload.dest);
+      const shop = destUrl.host;
       
       // Load the offline session for this shop
       const session = await sessionStorage.loadSession(`offline_${shop}`);

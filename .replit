@@ -44,3 +44,4 @@ mockupState = "FULLSTACK"
 [userenv]
 
 [userenv.shared]
+VITE_SHOPIFY_API_KEY = "e25ccb919de720bceef1e02bc1fcc585"
