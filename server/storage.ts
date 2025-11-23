@@ -1,38 +1,87 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  type Shop, 
+  type InsertShop, 
+  type Widget, 
+  type InsertWidget,
+  type UpdateWidget,
+  shops,
+  widgets
+} from "@shared/schema";
+import { db } from "../db";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Shop methods
+  getShop(shopDomain: string): Promise<Shop | undefined>;
+  createShop(shop: InsertShop): Promise<Shop>;
+  updateShop(shopDomain: string, accessToken: string, scope?: string): Promise<Shop>;
+  
+  // Widget methods
+  getWidgets(shopDomain: string): Promise<Widget[]>;
+  getWidget(id: number): Promise<Widget | undefined>;
+  getWidgetByShopAndId(shopDomain: string, id: number): Promise<Widget | undefined>;
+  createWidget(widget: InsertWidget): Promise<Widget>;
+  updateWidget(id: number, widget: UpdateWidget): Promise<Widget>;
+  deleteWidget(id: number, shopDomain: string): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  // Shop methods
+  async getShop(shopDomain: string): Promise<Shop | undefined> {
+    const result = await db.select().from(shops).where(eq(shops.shop, shopDomain)).limit(1);
+    return result[0];
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async createShop(shop: InsertShop): Promise<Shop> {
+    const result = await db.insert(shops).values(shop).returning();
+    return result[0];
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async updateShop(shopDomain: string, accessToken: string, scope?: string): Promise<Shop> {
+    const result = await db
+      .update(shops)
+      .set({ accessToken, scope })
+      .where(eq(shops.shop, shopDomain))
+      .returning();
+    return result[0];
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  // Widget methods
+  async getWidgets(shopDomain: string): Promise<Widget[]> {
+    return await db.select().from(widgets).where(eq(widgets.shop, shopDomain));
+  }
+
+  async getWidget(id: number): Promise<Widget | undefined> {
+    const result = await db.select().from(widgets).where(eq(widgets.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getWidgetByShopAndId(shopDomain: string, id: number): Promise<Widget | undefined> {
+    const result = await db
+      .select()
+      .from(widgets)
+      .where(and(eq(widgets.shop, shopDomain), eq(widgets.id, id)))
+      .limit(1);
+    return result[0];
+  }
+
+  async createWidget(widget: InsertWidget): Promise<Widget> {
+    const result = await db.insert(widgets).values(widget).returning();
+    return result[0];
+  }
+
+  async updateWidget(id: number, widget: UpdateWidget): Promise<Widget> {
+    const result = await db
+      .update(widgets)
+      .set({ ...widget, updatedAt: new Date() })
+      .where(eq(widgets.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteWidget(id: number, shopDomain: string): Promise<void> {
+    await db.delete(widgets).where(and(eq(widgets.id, id), eq(widgets.shop, shopDomain)));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
