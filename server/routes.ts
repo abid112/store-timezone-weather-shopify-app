@@ -68,15 +68,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await sessionStorage.storeSession(session);
 
       const host = req.query.host as string;
+      const shop = session.shop;
       
-      // Redirect to embedded admin dashboard
-      const redirectUrl = `/?shop=${session.shop}${host ? `&host=${host}` : ''}`;
+      // Host parameter is required for embedded apps
+      if (!host) {
+        return res.status(400).send("Error: Missing host parameter. This is required for embedded apps.");
+      }
       
-      res.redirect(redirectUrl);
+      // Build the redirect URI to the Shopify admin with host parameter
+      const redirectUri = `https://${shop}/admin/apps/${process.env.SHOPIFY_API_KEY}?host=${host}`;
+      const exitIframeUrl = `/exitiframe?shop=${shop}&host=${host}&redirectUri=${encodeURIComponent(redirectUri)}`;
+      
+      res.redirect(exitIframeUrl);
     } catch (error: any) {
       console.error("OAuth callback error:", error);
       res.status(500).send(`OAuth error: ${error.message}`);
     }
+  });
+
+  // ExitIframe route - handles post-OAuth redirect using App Bridge
+  app.get("/exitiframe", (req, res) => {
+    const shop = req.query.shop as string;
+    const host = req.query.host as string;
+    const redirectUri = req.query.redirectUri as string;
+    const apiKey = process.env.SHOPIFY_API_KEY;
+    
+    // Validate all required parameters
+    if (!shop) {
+      return res.status(400).send("Missing required parameter: shop");
+    }
+    
+    if (!host) {
+      return res.status(400).send("Missing required parameter: host");
+    }
+    
+    if (!apiKey) {
+      return res.status(500).send("Server configuration error: API key not configured");
+    }
+    
+    if (!redirectUri) {
+      return res.status(400).send("Missing required parameter: redirectUri");
+    }
+    
+    res.send(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+          <script>
+            document.addEventListener('DOMContentLoaded', function() {
+              if (window.top === window.self) {
+                // Not in iframe, redirect directly to Shopify admin
+                window.location.href = "${redirectUri}";
+              } else {
+                // In iframe, use App Bridge to redirect
+                var AppBridge = window['app-bridge'];
+                var createApp = AppBridge.default;
+                var Redirect = AppBridge.actions.Redirect;
+                
+                var app = createApp({
+                  apiKey: "${apiKey}",
+                  host: "${host}",
+                });
+                
+                var redirect = Redirect.create(app);
+                redirect.dispatch(Redirect.Action.REMOTE, "${redirectUri}");
+              }
+            });
+          </script>
+        </head>
+        <body>
+          <p>Redirecting...</p>
+        </body>
+      </html>
+    `);
   });
 
   // Middleware to verify session token (for embedded app API requests)
